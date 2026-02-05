@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Business Engine Workbench</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/dark.css">
+    <style>
+        body {
+            max-width: 1100px;
+            margin: 40px auto;
+            background: #181a1b;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', 'Malgun Gothic', Arial, sans-serif;
+        }
+        h1 {
+            font-size: 2.2em;
+            margin-bottom: 10px;
+            color: #e0e0e0;
+        }
+        .actions, .control-panel {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .control-panel {
+            background: #23272e;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 18px 24px;
+            box-shadow: 0 2px 8px #0006;
+        }
+        label, select, button {
+            font-size: 1.05em;
+            color: #e0e0e0;
+        }
+        select {
+            background: #23272e;
+            color: #e0e0e0;
+            border: 1px solid #444;
+        }
+        textarea {
+            width: 100%;
+            height: 320px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            background: #181a1b;
+            color: #e0e0e0;
+            border-radius: 8px;
+            border: 1px solid #444;
+            padding: 14px;
+            font-size: 1.08em;
+            margin-bottom: 8px;
+        }
+        #saveBtn, #importBtn, #exportBtn, button {
+            border-radius: 6px;
+            padding: 8px 18px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+        }
+        #saveBtn { background: #2ecc40; color: #181a1b; }
+        #importBtn { background: #007bff; color: #fff; }
+        #exportBtn { background: #005a9e; color: #fff; }
+        #uploadHistoryPanel {
+            background: #23272e;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 18px 24px;
+            box-shadow: 0 2px 8px #0006;
+            margin-top: 30px;
+        }
+        #uploadHistory li {
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #333;
+        }
+        #historyModal {
+            display:none; position:fixed; left:0; top:0; width:100vw; height:100vh; background:rgba(0,0,0,0.7); z-index:9999; align-items:center; justify-content:center;
+        }
+        #historyModal > div {
+            background:#23272e; color:#e0e0e0; padding:24px; border-radius:10px; max-width:700px; max-height:80vh; overflow:auto; box-shadow:0 2px 16px #0008;
+        }
+        #modalJson {
+            background:#181a1b; color:#e0e0e0; padding:16px; border-radius:8px; font-size:1em; max-height:60vh; overflow:auto;
+        }
+        @media (max-width: 900px) {
+            body { max-width: 98vw; margin: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Business Engine Workbench</h1>
+    <div class="actions">
+        <label for="roleSelector">권한:</label>
+        <select id="roleSelector">
+            <option value="admin">Administrator (Full Access)</option>
+            <option value="ai">AI Agent (Read/Update)</option>
+            <option value="viewer">Viewer (Read Only)</option>
+        </select>
+        <button onclick="loadData()">서버 데이터 불러오기</button>
+        <button id="exportBtn" onclick="exportData()">서버 데이터 다운로드 (Export)</button>
+    </div>
+    <div id="importPanel" class="control-panel">
+        <b>서버로 데이터 업로드 (Import)</b>
+        <span style="color:#bbb; font-size:0.98em;">JSON 파일을 선택 후 업로드하면 서버 데이터가 완전히 덮어쓰기됩니다.</span>
+        <input type="file" id="importFile" accept=".json" style="background:#23272e; color:#e0e0e0; border:1px solid #444;">
+        <button id="importBtn" onclick="importData()">선택한 파일 서버에 업로드</button>
+    </div>
+    <div class="control-panel" style="flex-direction:column; align-items:stretch;">
+        <b>서버 데이터 에디터 (직접 수정)</b>
+        <span style="color:#bbb; font-size:0.98em;">아래 JSON 에디터에서 데이터를 직접 수정 후 저장하면 서버에 반영됩니다.</span>
+        <textarea id="dataEditor"></textarea>
+        <button id="saveBtn" onclick="saveData()">수정사항 서버에 저장</button>
+    </div>
+    <div id="uploadHistoryPanel">
+        <b>서버 업로드 이력</b>
+        <ul id="uploadHistory"></ul>
+    </div>
+    <div id="historyModal">
+        <div>
+            <h3 id="modalTitle"></h3>
+            <pre id="modalJson"></pre>
+            <button onclick="closeModal()" style="background:#007bff; color:#fff;">닫기</button>
+        </div>
+    </div>
+    <script>
+        async function loadData() {
+            const role = document.getElementById('roleSelector').value;
+            const res = await fetch('/api/data/records', {
+                headers: { 'x-role': role }
+            });
+            const data = await res.json();
+            document.getElementById('dataEditor').value = JSON.stringify(data, null, 2);
+        }
+
+        function exportData() {
+            const role = document.getElementById('roleSelector').value;
+            // 파일 다운로드는 직접 URL 연결
+            window.location.href = `/api/export/records?role=${role}`;
+        }
+
+        let uploadHistory = [];
+
+        async function importData() {
+            const role = document.getElementById('roleSelector').value;
+            const fileInput = document.getElementById('importFile');
+            if (!fileInput.files[0]) return alert("파일을 선택하세요.");
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const res = await fetch('/api/import/records', {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'x-role': role }
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert("성공: " + (result.message || "업로드 완료"));
+                    loadData();
+                    // 업로드 이력 기록
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        let summary = '';
+                        let fullJson = e.target.result;
+                        try {
+                            const json = JSON.parse(fullJson);
+                            summary = Array.isArray(json) ? `배열 ${json.length}개` : (json.data ? `data 배열 ${json.data.length}개` : '구조 확인 불가');
+                        } catch { summary = 'JSON 파싱 실패'; }
+                        uploadHistory.unshift({
+                            filename: fileInput.files[0].name,
+                            time: new Date().toLocaleString(),
+                            summary,
+                            fullJson
+                        });
+                        renderUploadHistory();
+                    };
+                    reader.readAsText(fileInput.files[0]);
+                } else {
+                    alert("실패: " + (result.message || result.error));
+                }
+            } catch (err) {
+                alert("서버 통신 오류");
+            }
+        }
+
+        function renderUploadHistory() {
+            const ul = document.getElementById('uploadHistory');
+            ul.innerHTML = uploadHistory.map((h, idx) => `<li style='cursor:pointer' onclick='showModal(${idx})'><b>${h.filename}</b> (${h.time})<br><span style='color:#888'>${h.summary}</span></li>`).join('');
+        }
+
+        function showModal(idx) {
+            const h = uploadHistory[idx];
+            document.getElementById('modalTitle').innerText = `${h.filename} (${h.time})`;
+            document.getElementById('modalJson').innerText = h.fullJson;
+            document.getElementById('historyModal').style.display = 'flex';
+        }
+        function closeModal() {
+            document.getElementById('historyModal').style.display = 'none';
+        }
+
+        async function saveData() {
+            const role = document.getElementById('roleSelector').value;
+            if (role === 'viewer') return;
+            try {
+                const content = JSON.parse(document.getElementById('dataEditor').value);
+                const res = await fetch('/api/data/records', {
+                    method: 'POST',
+                    headers: { 'x-role': role, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(content)
+                });
+                if(res.ok) alert("저장 완료!");
+                else alert("저장 실패!");
+            } catch(e) { alert("JSON 형식 오류"); }
+        }
+
+        function updateUIByRole() {
+            const role = document.getElementById('roleSelector').value;
+            document.getElementById('importPanel').style.display = role === 'viewer' ? 'none' : 'block';
+            document.getElementById('exportBtn').style.display = role === 'viewer' ? 'none' : 'inline-block';
+            document.getElementById('saveBtn').style.display = (role === 'admin' || role === 'ai') ? 'block' : 'none';
+            document.getElementById('dataEditor').readOnly = role === 'viewer';
+        }
+
+        document.getElementById('roleSelector').addEventListener('change', updateUIByRole);
+        window.onload = updateUIByRole;
+    </script>
+</body>
+</html>

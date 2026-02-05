@@ -1,0 +1,22 @@
+# Node modules
+node_modules/
+
+# Local environment
+.env
+
+# OS/IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Local DB and generated files
+/data/db/*.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build output
+/dist/
