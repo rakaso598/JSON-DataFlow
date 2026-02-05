@@ -2,6 +2,8 @@
 
 JSON 비즈니스 데이터 관리용 로컬 엔진 및 대시보드
 
+<img width="1240" height="898" alt="image" src="https://github.com/user-attachments/assets/fb08b3b4-fa06-4949-a969-2939dfa7677d" />
+
 ## 설치 및 실행
 
 1. 저장소 클론
