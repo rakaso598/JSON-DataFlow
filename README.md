@@ -1,13 +1,13 @@
 # JSON-DataFlow
 
-JSON 비즈니스 데이터 관리용 로컬 엔진 및 대시보드입니다.
+JSON 비즈니스 데이터 관리용 로컬 엔진 및 대시보드
 
 ## 설치 및 실행
 
 1. 저장소 클론
    ```bash
    git clone <레포주소>
-   cd biz-engine
+   cd JSON-DataFlow
    ```
 2. 의존성 설치
    ```bash
